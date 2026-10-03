@@ -33,7 +33,8 @@ Face Hub; the code that produced each one is in this repository.
 | E3Diff | GRSL'24 | 47.8 | 0.278 | 0.530 | 0.302 | 16.44 | 250,000+60,000 | `gen.pth` | 733 MB | none upstream ⚠ |
 | cBBDM | GRSL'25 | 50.6 | 0.246 | 0.539 | 0.372 | 16.02 | 50,000 | `last_model.pth` | 2,020 MB | MIT |
 | C-DiffSET | TCSVT'26 | 19.9 | 0.233 | 0.526 | 0.380 | 16.92 | 40,000 of 50,000 † | `diffusion_pytorch_model.safetensors` | 3,303 MB | MIT |
-| ReFlowSET (Ours) | this work | 19.1 | 0.231 | 0.534 | 0.355 | 16.09 | 40,000 | *(see below)* | — | — |
+| ReFlowSET (Token) | this work | 19.1 | 0.231 | 0.534 | 0.355 | 16.09 | 40,000 | *(see below)* | — | — |
+| ReFlowSET (Channel) | this work | 19.9 | 0.232 | 0.534 | 0.359 | 16.10 | 40,000 | *(see below)* | — | — |
 
 ## SAR2Opt  ·  n=627 @ 512x512
 
@@ -54,15 +55,16 @@ Face Hub; the code that produced each one is in this repository.
 | E3Diff | GRSL'24 | 104.7 | 0.232 | 0.529 | 0.249 | 16.09 | 250,000+60,000 | `gen.pth` | 733 MB | none upstream ⚠ |
 | cBBDM | GRSL'25 | 222.3 | 0.377 | 0.571 | 0.361 | 17.05 | 50,137 | `last_model.pth` | 2,020 MB | MIT |
 | C-DiffSET | TCSVT'26 | 78.1 | 0.214 | 0.529 | 0.314 | 16.81 | 40,000 of 50,000 † | `diffusion_pytorch_model.safetensors` | 3,303 MB | MIT |
-| ReFlowSET (Ours) | this work | 66.3 | 0.185 | 0.522 | 0.287 | 16.06 | 20,000 | *(see below)* | — | — |
+| ReFlowSET (Token) | this work | 66.3 | 0.185 | 0.522 | 0.287 | 16.06 | 20,000 | *(see below)* | — | — |
+| ReFlowSET (Channel) | this work | 66.7 | 0.186 | 0.522 | 0.290 | 16.08 | 20,000 | *(see below)* | — | — |
 
 **‡ Identity collapse.** The output is measurably close to a copy of the SAR
 input (mean|generated−SAR| / mean|generated−GT| < 1). We report these rows in
 place rather than removing or substituting them — what a reader is owed is what
 the released implementation does at its published protocol. Ratios:
 
-- QXS-SAROPT: CycleGAN 0.85, StegoGAN 0.92 (ReFlowSET 2.47)
-- SAR2Opt: CycleGAN 0.80, StegoGAN 0.76 (ReFlowSET 1.91)
+- QXS-SAROPT: CycleGAN 0.85, StegoGAN 0.92 (ReFlowSET (Token) 2.47)
+- SAR2Opt: CycleGAN 0.80, StegoGAN 0.76 (ReFlowSET (Token) 1.91)
 
 ## Provenance
 
@@ -83,7 +85,7 @@ the released implementation does at its published protocol. Ratios:
 | E3Diff | <https://github.com/DeepSARRS/E3Diff> | `38601093ab8f8e4b478144621f20890b100a3b74` |
 | cBBDM | <https://github.com/egshkim/ConditionalBBDM-for-VHR-SAR-to-Optical> | `8ce15934f4d4e3f01efe70d11e2d9b9e0859210c` |
 | C-DiffSET | <https://github.com/KAIST-VICLab/C-DiffSET> | `fixed-step checkpoint-40000` |
-| ReFlowSET (Ours) | <https://github.com/KAIST-VICLab/ReFlowSET> | `this repository` |
+| ReFlowSET (Token, Channel) | <https://github.com/KAIST-VICLab/ReFlowSET> | `this repository` |
 
 Venue labels follow the paper's bibliography: Conditional Diffusion is
 IEEE GRSL 21:1-5, 2023 (DOI 10.1109/LGRS.2023.3337143), E3Diff is IEEE GRSL

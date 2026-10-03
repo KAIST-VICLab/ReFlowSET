@@ -60,7 +60,8 @@ def parse_args() -> argparse.Namespace:
     ap.add_argument("--checkpoint", required=True,
                     help="Hub id or local directory of a ReFlowSET checkpoint.")
     ap.add_argument("--subfolder", default=None,
-                    help="Arm inside the checkpoint: 'qxs-saropt' or 'sar2opt'. "
+                    help="Arm inside the checkpoint: 'qxs-saropt', 'sar2opt', "
+                         "'qxs-saropt-channel' or 'sar2opt-channel'. "
                          "Omit when --checkpoint already points at one arm.")
     ap.add_argument("--sar-dir", required=True, type=Path,
                     help="Folder of SAR images (.png/.jpg/.jpeg), read non-recursively.")

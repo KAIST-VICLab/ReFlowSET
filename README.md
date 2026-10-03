@@ -16,6 +16,7 @@ Official PyTorch implementation of the paper **"ReFlowSET: Representation-Aligne
 
 ## 📰 News
 
+- **2026-10-03:** ReFlowSET (Channel) checkpoints and configs added.
 - **2026-09-01:** Preprint on arXiv; code and pretrained models released. 🎉
 
 ---
@@ -46,21 +47,50 @@ FLUX.2 latent space:
 
 ---
 
+## Model versions
+
+Two versions are released. They share the autoencoder, the flow bridge, the
+8 double-stream + 16 single-stream layout, the data and the training schedule,
+and differ in how the EO and SAR streams are merged after the double-stream
+blocks.
+
+| Version | Stream merge | DiT parameters | HF subfolders | Configs |
+|---|---|---|---|---|
+| ReFlowSET (Token) | concatenation on the token axis (single-stream blocks see 2P tokens) | 509,324,417 | `qxs-saropt`, `sar2opt` | `configs/qxs_saropt.yaml`, `configs/sar2opt.yaml` |
+| ReFlowSET (Channel) | concatenation on the channel axis + linear projection (P tokens) | 511,422,593 | `qxs-saropt-channel`, `sar2opt-channel` | `configs/qxs_saropt_channel.yaml`, `configs/sar2opt_channel.yaml` |
+
+ReFlowSET (Channel) is trained with a variant of the REPA alignment loss; its
+configs list the exact settings.
+
+| Version | Dataset | FID↓ | DISTS↓ | LPIPS↓ | SSIM↑ | PSNR↑ |
+|---|---|---|---|---|---|---|
+| ReFlowSET (Token) | QXS-SAROPT | 19.1 | 0.231 | 0.534 | 0.355 | 16.09 |
+| ReFlowSET (Channel) | QXS-SAROPT | 19.9 | 0.232 | 0.534 | 0.359 | 16.10 |
+| ReFlowSET (Token) | SAR2Opt | 66.3 | 0.185 | 0.522 | 0.287 | 16.06 |
+| ReFlowSET (Channel) | SAR2Opt | 66.7 | 0.186 | 0.522 | 0.290 | 16.08 |
+
+NFE 50, guidance 1.5, scored by the same evaluator on the same test items as
+every method in [`MODEL_ZOO.md`](MODEL_ZOO.md).
+
+---
+
 ## Architecture in a nutshell
 
 | Component | Setting | Parameters |
 |---|---|---|
-| DiT (deployed at inference) | hidden 1024, depth 24 = **8 double-stream + 16 single-stream**, 16 heads (head dim 64), SwiGLU MLP ratio 4.0, 2-D RoPE over axes (32, 32), θ=10000 | **509,324,417** |
-| REPA projector | 3 × `Linear(1024, 1024)`, tapped at block 8 | 3,148,800 (training only) |
+| DiT (deployed at inference) | hidden 1024, depth 24 = **8 double-stream + 16 single-stream**, 16 heads (head dim 64), SwiGLU MLP ratio 4.0, 2-D RoPE over axes (32, 32), θ=10000 | **509,324,417** (Token) / **511,422,593** (Channel) |
+| REPA projector | 3 × `Linear(1024, 1024)`, tapped at block 8 (ReFlowSET (Channel) uses a REPA variant; see its configs) | 3,148,800 (training only) |
 | FLUX.2 autoencoder | frozen, `z_channels` 32 → 128 packed channels, spatial factor 16 | 84,046,115 (frozen) |
-| DINOv3 ViT-L/16 teacher | frozen, LVD-1689M, `λ_repa = 0.5`, gate `w(t) = t` | 303,154,176 (training only) |
+| DINOv3 ViT-L/16 teacher | frozen, LVD-1689M, `λ_repa = 0.5` (Token) / `1.0` (Channel), gate `w(t) = t` | 303,154,176 (training only) |
 
 The SAR condition uses **no separate encoder**: the 1-channel SAR image is
 replicated to 3 channels and pushed through the same frozen autoencoder as the EO
 image. The resulting `z_s` enters its own projection and forms an EO/SAR tower
-pair with joint attention through the eight double-stream blocks, after which the
-two token streams are concatenated and run through the sixteen single-stream
-blocks.
+pair with joint attention through the eight double-stream blocks. ReFlowSET
+(Token) then concatenates the two token streams and runs them through the sixteen
+single-stream blocks; ReFlowSET (Channel) concatenates them per position and
+projects back to width 1024, so the single-stream blocks run over half as many
+tokens.
 
 Classifier-free guidance is trained by zeroing `z_s` on 10 % of rows; all reported
 results use scale **1.5**.
@@ -113,9 +143,9 @@ from PIL import Image
 from diffusers import DiffusionPipeline
 from huggingface_hub import snapshot_download
 
-# One repository holds both arms, one per subfolder. `DiffusionPipeline` has no
+# One repository holds every arm, one per subfolder. `DiffusionPipeline` has no
 # `subfolder` argument, so fetch the arm and load it as a local pipeline.
-ARM = "qxs-saropt"                                   # or "sar2opt"
+ARM = "qxs-saropt"   # or "sar2opt", "qxs-saropt-channel", "sar2opt-channel"
 root = snapshot_download("JeonghyeokDo/ReFlowSET", allow_patterns=[f"{ARM}/*"])
 pipe = DiffusionPipeline.from_pretrained(
     f"{root}/{ARM}", custom_pipeline=f"{root}/{ARM}", torch_dtype=torch.float32,
@@ -174,17 +204,21 @@ python scripts/train.py --config configs/qxs_saropt.yaml
 
 # SAR2Opt — 20,000 steps, global batch 32
 python scripts/train.py --config configs/sar2opt.yaml
+
+# ReFlowSET (Channel): same schedules
+python scripts/train.py --config configs/qxs_saropt_channel.yaml
+python scripts/train.py --config configs/sar2opt_channel.yaml
 ```
 
 | | QXS-SAROPT | SAR2Opt |
 |---|---|---|
 | Steps × global batch | 40,000 × 64 = **2.56 M samples** | 20,000 × 32 = **640 k samples** |
 | Resolution | 256 | 512 |
-| Wall clock (1× B200) | 6.14 h | 5.99 h |
-| Peak allocated | 55.55 GiB | 101.57 GiB |
+| Wall clock (1× B200), Token / Channel | 6.14 h / 4.78 h | 5.99 h / 4.78 h |
+| Peak allocated, Token / Channel | 55.55 / 40.65 GiB | 101.57 / 71.76 GiB |
 
 Common to both: AdamW, `lr 5e-4` cosine to `1e-6`, 1,000-step warmup, EMA decay
-0.9999, bf16, `cond_drop_p = 0.1`, `λ_repa = 0.5`, seed 2024. The two arms differ
+0.9999, bf16, `cond_drop_p = 0.1`, `λ_repa = 0.5` (Token) / `1.0` (Channel), seed 2024. The two arms differ
 only in resolution, batch size and step count — SAR2Opt stops at 20,000 to hold a
 comparable sample budget on a 1,450-image training set.
 
@@ -290,7 +324,7 @@ ReFlowSET/
 │   ├── translate.py              # folder-level inference
 │   ├── evaluate.py               # the unified evaluator
 │   └── convert_flux2_ae.py       # rebuild the Apache-2.0 autoencoder
-├── configs/                      # one config per arm
+├── configs/                      # one config per arm and version
 ├── splits/                       # frozen train/test lists
 ├── assets/
 │   └── flux2_ae_key_map.json     # value-recovered rename table for the autoencoder

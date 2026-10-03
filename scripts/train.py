@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """Train a ReFlowSET arm from scratch.
 
-    python scripts/train.py --config configs/qxs_saropt.yaml
+    python scripts/train.py --config configs/qxs_saropt.yaml          # ReFlowSET (Token)
     python scripts/train.py --config configs/sar2opt.yaml
+    python scripts/train.py --config configs/qxs_saropt_channel.yaml  # ReFlowSET (Channel)
+    python scripts/train.py --config configs/sar2opt_channel.yaml
 
-Implements the recipe both released checkpoints were trained with:
+Implements the recipe the released checkpoints were trained with:
 
   * linear flow bridge, Design B — ``z_t = (1 - t) * eps + t * z_e`` with
     ``eps ~ N(0, I)``, ``t ~ U(0, 1)`` clamped to ``[0, 1 - 1e-3]``, velocity
@@ -16,7 +18,10 @@ Implements the recipe both released checkpoints were trained with:
   * plain velocity MSE;
   * REPA — the block-8 EO activations, through a 3-layer projector, matched
     patch-wise by cosine to a frozen DINOv3 ViT-L/16 LVD-1689M teacher applied
-    to the **clean** EO image, gated by ``w(t) = t`` per sample, weight 0.5;
+    to the **clean** EO image, gated by ``w(t) = t`` per sample, weight 0.5.
+    ReFlowSET (Channel) uses a variant — a 3x3 convolutional projector,
+    spatially normalised teacher tokens and weight 1.0 — selected by the
+    ``loss.repa_*`` keys of its config;
   * AdamW, betas (0.9, 0.999), eps 1e-8, weight decay 0, gradient clip 1.0,
     lr 5e-4 cosine to 1e-6 after a 1,000-step linear warmup;
   * EMA 0.9999 (with the usual ``(1 + step) / (10 + step)`` warmup, without
@@ -221,6 +226,28 @@ class RepaProjector(nn.Module):
         return self.net(h)
 
 
+class RepaConvProjector(nn.Module):
+    """REPA-variant projector of ReFlowSET (Channel): one k x k convolution over
+    the token grid. PyTorch's default (non-zero) initialisation. Training only."""
+
+    def __init__(self, in_dim: int, out_dim: int, kernel_size: int = 3) -> None:
+        super().__init__()
+        self.conv = nn.Conv2d(in_dim, out_dim, kernel_size, padding=kernel_size // 2)
+
+    def forward(self, h: Tensor, grid: tuple[int, int]) -> Tensor:
+        b, p, d = h.shape
+        x = h.reshape(b, grid[0], grid[1], d).permute(0, 3, 1, 2)
+        return self.conv(x).permute(0, 2, 3, 1).reshape(b, p, -1)
+
+
+def spatial_normalize(tokens: Tensor, alpha: float, eps: float = 1e-6) -> Tensor:
+    """``(f - alpha * mean_P f) / (std_P f + eps)`` per image and channel over the
+    token axis of ``[B, P, D]`` teacher tokens (ReFlowSET (Channel) only)."""
+    mean = tokens.mean(dim=1, keepdim=True)
+    std = tokens.std(dim=1, keepdim=True)
+    return (tokens - alpha * mean) / (std + eps)
+
+
 class DinoV3Teacher(nn.Module):
     """Frozen DINOv3 ViT-L/16 patch-token extractor (LVD-1689M).
 
@@ -366,7 +393,8 @@ def parse_args() -> argparse.Namespace:
         epilog="  python scripts/train.py --config configs/qxs_saropt.yaml",
     )
     ap.add_argument("--config", required=True, type=Path,
-                    help="Arm config: configs/qxs_saropt.yaml or configs/sar2opt.yaml.")
+                    help="Arm config, e.g. configs/qxs_saropt.yaml or "
+                         "configs/qxs_saropt_channel.yaml.")
     ap.add_argument("--lambda-repa", type=float, default=None,
                     help="Override loss.lambda_repa. 0 trains without the DINOv3 teacher, "
                          "which needs no DINOv3 download but is an ablation, not the "
@@ -432,6 +460,9 @@ def main() -> int:
     ema_model = copy.deepcopy(model).eval().requires_grad_(False)
 
     lambda_repa = float(cfg.loss.lambda_repa)
+    teacher_norm = str(cfg.loss.get("repa_teacher_norm", "none"))
+    if teacher_norm not in ("none", "spatial"):
+        raise SystemExit(f"loss.repa_teacher_norm must be 'none' or 'spatial', got {teacher_norm!r}")
     repa_block = int(cfg.loss.repa_block)
     projector, teacher, tapped = None, None, {}
     if lambda_repa != 0.0:
@@ -441,7 +472,11 @@ def main() -> int:
                 f"{cfg.model.double_blocks}]. The tap reads the EO stream leaving a "
                 "double-stream block; a tap inside the single-stream stack is not "
                 "implemented here (both released arms use 8).")
-        projector = RepaProjector(int(cfg.model.hidden_size), int(cfg.loss.repa_dim)).to(device)
+        if str(cfg.loss.get("repa_projector", "mlp")) == "conv":
+            projector = RepaConvProjector(int(cfg.model.hidden_size), int(cfg.loss.repa_dim),
+                                          int(cfg.loss.get("repa_proj_kernel", 3))).to(device)
+        else:
+            projector = RepaProjector(int(cfg.model.hidden_size), int(cfg.loss.repa_dim)).to(device)
         model.double_stream[repa_block - 1].register_forward_hook(
             lambda _module, _inputs, output: tapped.__setitem__("h", output[0]))
         teacher = DinoV3Teacher.load(
@@ -469,7 +504,8 @@ def main() -> int:
           f"{float(cfg.train.min_lr):g} after {int(cfg.train.warmup_steps)} warmup steps")
     print(f"[train] resolution {int(cfg.data.resolution)}, {len(dataset)} training images, "
           f"seed {seed}, {cfg.train.mixed_precision}, device {device}")
-    print(f"[train] lambda_repa {lambda_repa}"
+    print(f"[train] lambda_repa {lambda_repa}, projector "
+          f"{cfg.loss.get('repa_projector', 'mlp')}, teacher norm {teacher_norm}"
           + ("" if teacher is not None else "  (no DINOv3 teacher — this is an ablation)"))
     print(f"[model] transformer {sum(p.numel() for p in model.parameters()):,} params"
           + (f", projector {sum(p.numel() for p in projector.parameters()):,} (training only)"
@@ -502,6 +538,8 @@ def main() -> int:
                 z_e = ae.encode(eo.to(frozen_dtype)).float()
                 z_s = ae.encode(sar.repeat(1, 3, 1, 1).clamp(-1, 1).to(frozen_dtype)).float()
                 tokens = teacher((eo * 0.5 + 0.5).clamp(0, 1)) if teacher is not None else None
+                if tokens is not None and teacher_norm == "spatial":
+                    tokens = spatial_normalize(tokens, float(cfg.loss.repa_teacher_norm_alpha))
 
             t = torch.rand(z_e.shape[0], device=device).clamp(0.0, 1.0 - BRIDGE_T_EPS)
             eps = torch.randn_like(z_e)
@@ -519,7 +557,10 @@ def main() -> int:
                 logs["flow"] += float(loss.detach()) / accum
 
                 if projector is not None:
-                    projected = projector(tapped["h"])
+                    if isinstance(projector, RepaConvProjector):
+                        projected = projector(tapped["h"], tuple(z_e.shape[-2:]))
+                    else:
+                        projected = projector(tapped["h"])
                     if projected.shape[1] != tokens.shape[1]:
                         raise SystemExit(
                             f"REPA token mismatch: the DiT gives {projected.shape[1]} tokens "
