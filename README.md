@@ -1,6 +1,6 @@
-# ReFlowSET: Representation-Aligned Latent Flow Matching for SAR-to-EO Image Translation
+# [IEEE GRSL 2026] ReFlowSET: Representation-Aligned Latent Flow Matching for SAR-to-EO Image Translation
 
-Official PyTorch implementation of the paper **"ReFlowSET: Representation-Aligned Latent Flow Matching for SAR-to-EO Image Translation"**, arXiv preprint, 2026.
+Official PyTorch implementation of the paper **"ReFlowSET: Representation-Aligned Latent Flow Matching for SAR-to-EO Image Translation"**, accepted to **IEEE Geoscience and Remote Sensing Letters (GRSL), 2026**.
 
 <a href="https://jeonghyeokdo.github.io/">Jeonghyeok Do</a><sup>1</sup>, <a href="https://stellarvision.co.kr/english/">Seungchul Lee</a><sup>2</sup>, <a href="https://www.viclab.kaist.ac.kr/">Munchurl Kim</a><sup>1*</sup>
 
@@ -16,6 +16,7 @@ Official PyTorch implementation of the paper **"ReFlowSET: Representation-Aligne
 
 ## 📰 News
 
+- **2026-11:** ReFlowSET is accepted to IEEE Geoscience and Remote Sensing Letters (GRSL). 🎉
 - **2026-10-03:** ReFlowSET (Channel) checkpoints and configs added.
 - **2026-09-01:** Preprint on arXiv; code and pretrained models released. 🎉
 
@@ -346,19 +347,36 @@ ReFlowSET/
 @article{do2026reflowset,
   title   = {ReFlowSET: Representation-Aligned Latent Flow Matching for SAR-to-EO Image Translation},
   author  = {Do, Jeonghyeok and Lee, Seungchul and Kim, Munchurl},
-  journal = {arXiv preprint arXiv:2609.00968},
-  year    = {2026}
+  journal={IEEE Geoscience and Remote Sensing Letters},
+  year={2026},
+  publisher={IEEE}
 }
 ```
 
-Our earlier SAR-to-EO work, which ReFlowSET builds on and compares against:
+### Prior work
+
+**[C-DiffSET](https://github.com/KAIST-VICLab/C-DiffSET)** ([project page](https://kaist-viclab.github.io/C-DiffSET_site/)), IEEE TCSVT 2026: SAR-to-EO translation with latent diffusion. ReFlowSET builds on it and compares against it.
 
 ```bibtex
 @article{do2026cdiffset,
-  title   = {C-DiffSET: Leveraging Latent Diffusion for SAR-to-EO Image Translation with Confidence-Guided Reliable Object Generation},
-  author  = {Do, Jeonghyeok and Lee, Jaehyup and Lee, Seungchul and Kim, Munchurl},
-  journal = {IEEE Transactions on Circuits and Systems for Video Technology},
-  year    = {2026}
+  title={C-diffset: Leveraging latent diffusion for sar-to-eo image translation with confidence-guided reliable object generation},
+  author={Do, Jeonghyeok and Lee, Jaehyup and Lee, Seungchul and Kim, Munchurl},
+  journal={IEEE Transactions on Circuits and Systems for Video Technology},
+  year={2026},
+  publisher={IEEE}
+}
+```
+
+### Follow-up work
+
+**[GeoSET](https://github.com/KAIST-VICLab/GeoSET)** ([project page](https://kaist-viclab.github.io/GeoSET_site/)), arXiv 2026: generalist foundation model for SAR-to-EO translation.
+
+```bibtex
+@article{do2026geoset,
+  title={GeoSET: Generalist Foundation Model for SAR-to-EO Image Translation},
+  author={Do, Jeonghyeok and Kim, Munchurl},
+  journal={arXiv preprint arXiv:2609.37496},
+  year={2026}
 }
 ```
 
