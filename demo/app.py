@@ -110,7 +110,8 @@ with gr.Blocks(title="ReFlowSET", theme=gr.themes.Soft(primary_hue="cyan"), css=
     gr.Markdown(
         "# ReFlowSET\n"
         "### Representation-Aligned Latent Flow Matching for SAR-to-EO Image Translation\n"
-        "[Paper](https://arxiv.org/abs/2609.00968) · "
+        "[Paper](https://ieeexplore.ieee.org/document/11780259) · "
+        "[arXiv](https://arxiv.org/abs/2609.00968) · "
         "[Weights](https://huggingface.co/JeonghyeokDo/ReFlowSET) · "
         "[Code](https://github.com/KAIST-VICLab/ReFlowSET) · "
         "[Project page](https://kaist-viclab.github.io/ReFlowSET_site/)"

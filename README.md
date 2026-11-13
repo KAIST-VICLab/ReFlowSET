@@ -8,6 +8,7 @@ Official PyTorch implementation of the paper **"ReFlowSET: Representation-Aligne
 
 <sup>&dagger;</sup> Corresponding author
 
+[![Paper](https://img.shields.io/badge/DOI-10.1109%2FLGRS.2026.3750856-blue)](https://ieeexplore.ieee.org/document/11780259)
 [![arXiv](https://img.shields.io/badge/arXiv-2609.00968-red)](https://arxiv.org/abs/2609.00968)
 [![Project Page](https://img.shields.io/badge/Project%20Page-ReFlowSET-green)](https://kaist-viclab.github.io/ReFlowSET_site/)
 [![Models](https://img.shields.io/badge/%F0%9F%A4%97%20Hugging%20Face-ReFlowSET-yellow)](https://huggingface.co/JeonghyeokDo/ReFlowSET)
